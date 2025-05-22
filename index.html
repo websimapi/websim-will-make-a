@@ -46,6 +46,7 @@
       text-align: center;
       padding-bottom: 10px;
       border-bottom: 1px solid #eaeaea;
+      min-height: 2.5em; /* Added to prevent layout shift while creator username loads */
     }
     
     .tabs {
@@ -369,10 +370,12 @@
             
             setIsCreator(user && creator && user.username === creator.username);
             
-            setIsLoading(false);
-          } catch (error) {
+            // setIsLoading(false); // Moved down to avoid race condition with title
+          } catch (error)
             console.error("Error initializing app:", error);
-            setIsLoading(false);
+            // setIsLoading(false); // Moved down
+          } finally {
+            setIsLoading(false); // Ensure loading is set to false after all initial setup
           }
         };
         
@@ -500,7 +503,13 @@
       
       return (
         <div className="container">
-          <h1>Project Ticket System</h1>
+          <h1>
+            {creatorUsername 
+              ? `${creatorUsername} will make a websim for each comment!` 
+              : isLoading 
+                ? 'Loading Ticket System...' 
+                : 'The creator will make a websim for each comment!'}
+          </h1>
           
           <div className="tabs">
             <button 
