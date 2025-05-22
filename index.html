@@ -415,7 +415,7 @@
       };
       
       const openTickets = useMemo(() => {
-        if (!comments.length || !completedTickets.length) return comments;
+        if (!comments || !completedTickets) return [];
         
         return comments.filter(comment => 
           !completedTickets.some(ticket => ticket.comment_id === comment.id)
@@ -448,7 +448,11 @@
               {activeTab === 'open' && (
                 <div className="ticket-list">
                   <h2>Open Tickets</h2>
-                  {openTickets.length === 0 ? (
+                  {!comments.length && !isLoading ? (
+                    <div className="no-tickets">No open tickets</div>
+                  ) : isLoading || !completedTickets ? (
+                    <div className="loader"></div>
+                  ) : openTickets.length === 0 ? (
                     <div className="no-tickets">No open tickets</div>
                   ) : (
                     openTickets.map(comment => (
