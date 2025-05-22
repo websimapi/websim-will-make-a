@@ -103,6 +103,7 @@
 
     /* Archived tab specific icon and count */
     .tab.tab-archived-icon {
+      flex: none; /* Allow this tab to size to its content */
       display: flex; /* For centering content */
       align-items: center;
       justify-content: center;
@@ -408,6 +409,12 @@
           setAllCompletedTickets(tickets);
         });
         
+        const initialFetchCompletedTickets = async () => {
+            const tickets = room.collection('completed_ticket').getList();
+            setAllCompletedTickets(tickets);
+        };
+        initialFetchCompletedTickets();
+
         const pollCompletedTickets = async () => {
           const tickets = room.collection('completed_ticket').getList();
           setAllCompletedTickets(tickets);
@@ -431,8 +438,12 @@
       const markAsComplete = async (comment) => {
         try {
           const url = completeUrlInputs[comment.id];
-          if (!url) {
+          if (!url || !url.trim()) {
             alert("Please enter a project URL");
+            return;
+          }
+          if (!url.match(/^https?:\/\/.+/)) {
+            alert("Please enter a valid project URL (e.g., http://example.com or https://example.com)");
             return;
           }
           
@@ -464,7 +475,7 @@
         
         return comments.filter(comment => 
           !allCompletedTickets.some(ticket => ticket.comment_id === comment.id)
-        );
+        ).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       }, [comments, allCompletedTickets, isLoading]); 
 
       const completedTickets = useMemo(() => {
@@ -472,7 +483,9 @@
           return [];
         }
         const commentIds = new Set(comments.map(c => c.id));
-        return allCompletedTickets.filter(ticket => commentIds.has(ticket.comment_id));
+        return allCompletedTickets
+          .filter(ticket => commentIds.has(ticket.comment_id))
+          .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));
       }, [comments, allCompletedTickets, isLoading]);
 
       const archivedTickets = useMemo(() => {
@@ -480,7 +493,9 @@
           return [];
         }
         const commentIds = new Set(comments.map(c => c.id));
-        return allCompletedTickets.filter(ticket => !commentIds.has(ticket.comment_id));
+        return allCompletedTickets
+          .filter(ticket => !commentIds.has(ticket.comment_id))
+          .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));
       }, [comments, allCompletedTickets, isLoading]);
       
       return (
@@ -515,7 +530,7 @@
             </button>
           </div>
           
-          {isLoading ? (
+          {isLoading && allCompletedTickets === null ? (
             <div className="loader"></div>
           ) : (
             <>
@@ -551,7 +566,7 @@
                             <div className="input-group">
                               <input 
                                 type="text" 
-                                placeholder="Enter project URL" 
+                                placeholder="Enter project URL (e.g. https://...)" 
                                 value={completeUrlInputs[comment.id] || ''} 
                                 onChange={e => handleUrlInputChange(comment.id, e.target.value)} 
                               />
@@ -579,7 +594,6 @@
                     <div className="no-tickets">No completed tickets yet</div>
                   ) : (
                     completedTickets
-                      .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at))
                       .map(ticket => (
                         <div key={ticket.id} className="ticket ticket-completed">
                           <div className="ticket-header">
@@ -622,7 +636,6 @@
                     <div className="no-tickets">No archived tickets</div>
                   ) : (
                     archivedTickets
-                      .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at))
                       .map(ticket => (
                         <div key={ticket.id} className="ticket ticket-archived">
                           <div className="ticket-header">
@@ -664,7 +677,7 @@
           <div className="footer-message">
             <p>
               Leave a comment on this page to request a project. The creator 
-              will create it and mark it as complete when done.
+              (<strong>{creatorUsername || 'page owner'}</strong>) will create it and mark it as complete when done.
             </p>
             {isCreator && (
               <p><strong>Creator View:</strong> You can mark tickets as complete by providing the project URL.</p>
