@@ -371,9 +371,8 @@
             setIsCreator(user && creator && user.username === creator.username);
             
             // setIsLoading(false); // Moved down to avoid race condition with title
-          } catch (error)
+          } catch (error) {
             console.error("Error initializing app:", error);
-            // setIsLoading(false); // Moved down
           } finally {
             setIsLoading(false); // Ensure loading is set to false after all initial setup
           }
