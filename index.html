@@ -297,26 +297,31 @@
     function App() {
       const [activeTab, setActiveTab] = useState('open');
       const [comments, setComments] = useState([]);
-      const [completedTickets, setCompletedTickets] = useState(null); 
+      const [completedTickets, setCompletedTickets] = useState([]);
       const [isLoading, setIsLoading] = useState(true);
       const [isCreator, setIsCreator] = useState(false);
       const [creatorUsername, setCreatorUsername] = useState('');
       const [currentUser, setCurrentUser] = useState(null);
       const [completeUrlInputs, setCompleteUrlInputs] = useState({});
+      const [dataReady, setDataReady] = useState(false);
       
       const room = useMemo(() => new WebsimSocket(), []);
       
       useEffect(() => {
         const initApp = async () => {
           try {
+            // Get current project
             const project = await window.websim.getCurrentProject();
             
+            // Get creator info
             const creator = await window.websim.getCreatedBy();
             setCreatorUsername(creator.username);
             
+            // Get current user
             const user = await window.websim.getUser();
             setCurrentUser(user);
             
+            // Check if current user is the creator
             setIsCreator(user && creator && user.username === creator.username);
             
             setIsLoading(false);
@@ -329,6 +334,7 @@
         initApp();
       }, []);
       
+      // Fetch and manage comments
       useEffect(() => {
         const fetchComments = async () => {
           try {
@@ -336,32 +342,44 @@
             const response = await fetch(`/api/v1/projects/${project.id}/comments`);
             const data = await response.json();
             setComments(data.comments.data.map(item => item.comment));
+            checkDataReady(data.comments.data.map(item => item.comment), completedTickets);
           } catch (error) {
             console.error("Error fetching comments:", error);
           }
         };
         
+        // Initial fetch
         if (!isLoading) {
           fetchComments();
         }
         
-        const intervalId = setInterval(() => {
-            if (!isLoading) {
-                 fetchComments();
-            }
-        }, 7000);
+        // Set up polling interval
+        const intervalId = setInterval(fetchComments, 7000);
         
+        // Clean up interval on component unmount
         return () => clearInterval(intervalId);
-      }, [isLoading]); 
+      }, [isLoading, completedTickets]);
       
+      // Fetch and manage completed tickets
       useEffect(() => {
+        // Check if both data sources are ready
+        const checkDataReady = (tickets) => {
+          if (comments.length > 0 && tickets.length >= 0) {
+            setDataReady(true);
+          }
+        };
+        
+        // Initial subscription
         const unsubscribe = room.collection('completed_ticket').subscribe(tickets => {
           setCompletedTickets(tickets);
+          checkDataReady(tickets);
         });
         
+        // Set up manual polling as a backup
         const pollCompletedTickets = async () => {
           const tickets = room.collection('completed_ticket').getList();
           setCompletedTickets(tickets);
+          checkDataReady(tickets);
         };
         
         const intervalId = setInterval(pollCompletedTickets, 7000);
@@ -370,7 +388,14 @@
           unsubscribe();
           clearInterval(intervalId);
         };
-      }, [room]);
+      }, [room, comments]);
+      
+      // Helper function to check if both data sources are ready
+      const checkDataReady = (commentsData, completedData) => {
+        if (commentsData.length > 0 && completedData) {
+          setDataReady(true);
+        }
+      };
       
       const handleUrlInputChange = (commentId, value) => {
         setCompleteUrlInputs(prev => ({
@@ -396,6 +421,7 @@
             completed_at: new Date().toISOString()
           });
           
+          // Clear input
           setCompleteUrlInputs(prev => {
             const newInputs = {...prev};
             delete newInputs[comment.id];
@@ -409,14 +435,14 @@
       };
       
       const openTickets = useMemo(() => {
-        if (isLoading || completedTickets === null) {
-          return [];
-        }
+        if (!comments.length) return [];
+        if (!completedTickets || completedTickets.length === 0) return comments;
         
+        // Only show comments that don't have a matching completed ticket
         return comments.filter(comment => 
           !completedTickets.some(ticket => ticket.comment_id === comment.id)
         );
-      }, [comments, completedTickets, isLoading]); 
+      }, [comments, completedTickets]);
       
       return (
         <div className="container">
@@ -427,26 +453,24 @@
               className={`tab ${activeTab === 'open' ? 'active' : ''}`} 
               onClick={() => setActiveTab('open')}
             >
-              Open Tickets <span className="count">{openTickets.length}</span>
+              Open Tickets <span className="count">{dataReady ? openTickets.length : '...'}</span>
             </button>
             <button 
               className={`tab ${activeTab === 'completed' ? 'active' : ''}`} 
               onClick={() => setActiveTab('completed')}
             >
-              Completed Tickets <span className="count">{completedTickets ? completedTickets.length : 0}</span>
+              Completed Tickets <span className="count">{dataReady ? completedTickets.length : '...'}</span>
             </button>
           </div>
           
-          {isLoading ? (
+          {isLoading || !dataReady ? (
             <div className="loader"></div>
           ) : (
             <>
               {activeTab === 'open' && (
                 <div className="ticket-list">
                   <h2>Open Tickets</h2>
-                  {completedTickets === null ? (
-                    <div className="loader"></div> 
-                  ) : openTickets.length === 0 ? (
+                  {openTickets.length === 0 ? (
                     <div className="no-tickets">No open tickets</div>
                   ) : (
                     openTickets.map(comment => (
@@ -495,9 +519,7 @@
               {activeTab === 'completed' && (
                 <div className="ticket-list">
                   <h2>Completed Tickets</h2>
-                  {completedTickets === null ? (
-                     <div className="loader"></div> 
-                  ) : completedTickets.length === 0 ? (
+                  {completedTickets.length === 0 ? (
                     <div className="no-tickets">No completed tickets yet</div>
                   ) : (
                     completedTickets
