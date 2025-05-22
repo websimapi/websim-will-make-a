@@ -323,11 +323,6 @@
             // Check if current user is the creator
             setIsCreator(user && creator && user.username === creator.username);
             
-            // Fetch comments for this project
-            const response = await fetch(`/api/v1/projects/${project.id}/comments`);
-            const data = await response.json();
-            setComments(data.comments.data.map(item => item.comment));
-            
             setIsLoading(false);
           } catch (error) {
             console.error("Error initializing app:", error);
@@ -338,16 +333,50 @@
         initApp();
       }, []);
       
-      // Subscribe to completed tickets collection
       useEffect(() => {
+        const fetchComments = async () => {
+          try {
+            const project = await window.websim.getCurrentProject();
+            const response = await fetch(`/api/v1/projects/${project.id}/comments`);
+            const data = await response.json();
+            setComments(data.comments.data.map(item => item.comment));
+          } catch (error) {
+            console.error("Error fetching comments:", error);
+          }
+        };
+        
+        // Initial fetch
+        if (!isLoading) {
+          fetchComments();
+        }
+        
+        // Set up polling interval
+        const intervalId = setInterval(fetchComments, 7000);
+        
+        // Clean up interval on component unmount
+        return () => clearInterval(intervalId);
+      }, [isLoading]);
+      
+      useEffect(() => {
+        // Initial subscription
         const unsubscribe = room.collection('completed_ticket').subscribe(tickets => {
           setCompletedTickets(tickets);
         });
         
-        return () => unsubscribe();
+        // Set up manual polling as a backup
+        const pollCompletedTickets = async () => {
+          const tickets = room.collection('completed_ticket').getList();
+          setCompletedTickets(tickets);
+        };
+        
+        const intervalId = setInterval(pollCompletedTickets, 7000);
+        
+        return () => {
+          unsubscribe();
+          clearInterval(intervalId);
+        };
       }, [room]);
       
-      // Set URL input value when changed
       const handleUrlInputChange = (commentId, value) => {
         setCompleteUrlInputs(prev => ({
           ...prev,
@@ -355,7 +384,6 @@
         }));
       };
       
-      // Mark a ticket as complete
       const markAsComplete = async (comment) => {
         try {
           const url = completeUrlInputs[comment.id];
@@ -386,7 +414,6 @@
         }
       };
       
-      // Filter out comments that are already in completed tickets
       const openTickets = useMemo(() => {
         if (!comments.length || !completedTickets.length) return comments;
         
