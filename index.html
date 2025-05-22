@@ -70,7 +70,7 @@
       transition: all 0.3s ease;
       color: var(--secondary);
       position: relative;
-      overflow: hidden;
+      overflow: hidden; /* Be careful if count is outside */
       text-align: center;
       font-size: 15px;
     }
@@ -87,18 +87,61 @@
       color: var(--primary);
     }
     
-    .tab .count {
+    /* General tab count styles (for Open and Completed) */
+    .tab > .count:not(.archived-count) { /* Make specific to not affect archived-count */
       display: inline-block;
-      background-color: rgba(255,255,255,0.2);
+      background-color: rgba(255,255,255,0.2); /* For active tab */
       border-radius: 12px;
       padding: 2px 8px;
       font-size: 12px;
       margin-left: 8px;
     }
-    
-    .tab:not(.active) .count {
+    .tab:not(.active) > .count:not(.archived-count) {
       background-color: var(--primary-light);
       color: white;
+    }
+
+    /* Archived tab specific icon and count */
+    .tab.tab-archived-icon {
+      display: flex; /* For centering content */
+      align-items: center;
+      justify-content: center;
+      padding: 12px 15px; /* Adjusted padding for icon */
+      overflow: visible; /* Allow count badge to overflow if positioned outside */
+    }
+
+    .trash-icon {
+      width: 20px; 
+      height: 20px;
+      fill: currentColor; /* Inherits color from button text color */
+      transition: fill 0.3s ease;
+    }
+
+    .archived-count-wrapper { /* New wrapper for icon and its count */
+        position: relative;
+        display: inline-flex; /* Or flex, to align icon properly */
+        align-items: center;
+    }
+
+    .tab.tab-archived-icon .archived-count {
+      display: none; 
+      position: absolute;
+      top: 0px; 
+      right: 0px;
+      transform: translate(45%, -45%); /* Position top-right of the icon */
+      background-color: var(--danger);
+      color: white;
+      border-radius: 10px; 
+      padding: 2px 5px;
+      font-size: 10px;
+      line-height: 1;
+      font-weight: bold;
+      z-index: 10; /* Ensure it's above other elements */
+      pointer-events: none; /* So it doesn't interfere with button hover */
+    }
+
+    .tab.tab-archived-icon:hover .archived-count {
+      display: inline-block; 
     }
     
     .ticket-list {
@@ -458,10 +501,17 @@
               Completed Tickets <span className="count">{completedTickets ? completedTickets.length : 0}</span>
             </button>
             <button 
-              className={`tab ${activeTab === 'archived' ? 'active' : ''}`} 
+              className={`tab tab-archived-icon ${activeTab === 'archived' ? 'active' : ''}`} 
               onClick={() => setActiveTab('archived')}
+              title="Archived Tickets"
             >
-              Archived Tickets <span className="count">{archivedTickets ? archivedTickets.length : 0}</span>
+              <span className="archived-count-wrapper">
+                <svg className="trash-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+                  <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+                </svg>
+                <span className="count archived-count">{archivedTickets ? archivedTickets.length : 0}</span>
+              </span>
             </button>
           </div>
           
