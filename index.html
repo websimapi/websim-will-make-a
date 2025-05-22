@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comment Ticket System</title>
+  <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --primary: #3490dc;
+      --secondary: #6c757d;
+      --success: #38c172;
+      --danger: #e3342f;
+      --light: #f8f9fa;
+      --dark: #343a40;
+      --background: #f8f9fa;
+      --text: #333;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--text);
+    }
+    
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    
+    h1 {
+      color: var(--dark);
+      margin-bottom: 1rem;
+    }
+    
+    .tabs {
+      display: flex;
+      margin-bottom: 20px;
+      border-bottom: 2px solid var(--primary);
+    }
+    
+    .tab {
+      padding: 10px 20px;
+      cursor: pointer;
+      background-color: var(--light);
+      border: none;
+      border-radius: 5px 5px 0 0;
+      margin-right: 5px;
+      font-weight: 500;
+    }
+    
+    .tab.active {
+      background-color: var(--primary);
+      color: white;
+    }
+    
+    .ticket-list {
+      margin-top: 20px;
+    }
+    
+    .ticket {
+      background-color: white;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      border-left: 4px solid var(--primary);
+    }
+    
+    .ticket-completed {
+      border-left: 4px solid var(--success);
+    }
+    
+    .ticket-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    
+    .user-info {
+      display: flex;
+      align-items: center;
+    }
+    
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      margin-right: 10px;
+    }
+    
+    .timestamp {
+      color: var(--secondary);
+      font-size: 0.85rem;
+    }
+    
+    .ticket-content {
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    
+    .ticket-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    
+    .input-group {
+      display: flex;
+      margin-top: 10px;
+      gap: 10px;
+    }
+    
+    input[type="text"] {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    button {
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 15px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background-color 0.2s;
+    }
+    
+    button:hover {
+      background-color: #2779bd;
+    }
+    
+    button.secondary {
+      background-color: var(--secondary);
+    }
+    
+    button.success {
+      background-color: var(--success);
+    }
+    
+    .completed-link {
+      display: block;
+      margin-top: 10px;
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    .completed-link:hover {
+      text-decoration: underline;
+    }
+    
+    .loader {
+      display: flex;
+      justify-content: center;
+      margin: 20px 0;
+    }
+    
+    .no-tickets {
+      text-align: center;
+      padding: 30px;
+      color: var(--secondary);
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+    
+    function App() {
+      const [activeTab, setActiveTab] = useState('open');
+      const [comments, setComments] = useState([]);
+      const [completedTickets, setCompletedTickets] = useState([]);
+      const [isLoading, setIsLoading] = useState(true);
+      const [isCreator, setIsCreator] = useState(false);
+      const [creatorUsername, setCreatorUsername] = useState('');
+      const [currentUser, setCurrentUser] = useState(null);
+      const [completeUrlInputs, setCompleteUrlInputs] = useState({});
+      
+      const room = useMemo(() => new WebsimSocket(), []);
+      
+      useEffect(() => {
+        const initApp = async () => {
+          try {
+            // Get current project
+            const project = await window.websim.getCurrentProject();
+            
+            // Get creator info
+            const creator = await window.websim.getCreatedBy();
+            setCreatorUsername(creator.username);
+            
+            // Get current user
+            const user = await window.websim.getUser();
+            setCurrentUser(user);
+            
+            // Check if current user is the creator
+            setIsCreator(user && creator && user.username === creator.username);
+            
+            // Fetch comments for this project
+            const response = await fetch(`/api/v1/projects/${project.id}/comments`);
+            const data = await response.json();
+            setComments(data.comments.data.map(item => item.comment));
+            
+            setIsLoading(false);
+          } catch (error) {
+            console.error("Error initializing app:", error);
+            setIsLoading(false);
+          }
+        };
+        
+        initApp();
+      }, []);
+      
+      // Subscribe to completed tickets collection
+      useEffect(() => {
+        const unsubscribe = room.collection('completed_ticket').subscribe(tickets => {
+          setCompletedTickets(tickets);
+        });
+        
+        return () => unsubscribe();
+      }, [room]);
+      
+      // Set URL input value when changed
+      const handleUrlInputChange = (commentId, value) => {
+        setCompleteUrlInputs(prev => ({
+          ...prev,
+          [commentId]: value
+        }));
+      };
+      
+      // Mark a ticket as complete
+      const markAsComplete = async (comment) => {
+        try {
+          const url = completeUrlInputs[comment.id];
+          if (!url) {
+            alert("Please enter a project URL");
+            return;
+          }
+          
+          await room.collection('completed_ticket').create({
+            comment_id: comment.id,
+            comment_text: comment.content?.children?.[0]?.children?.[0]?.text || 'No content',
+            commenter_username: comment.author.username,
+            commented_at: comment.created_at,
+            project_url: url,
+            completed_at: new Date().toISOString()
+          });
+          
+          // Clear input
+          setCompleteUrlInputs(prev => {
+            const newInputs = {...prev};
+            delete newInputs[comment.id];
+            return newInputs;
+          });
+          
+        } catch (error) {
+          console.error("Error marking ticket as complete:", error);
+          alert("Failed to mark ticket as complete. Please try again.");
+        }
+      };
+      
+      // Filter out comments that are already in completed tickets
+      const openTickets = useMemo(() => {
+        if (!comments.length || !completedTickets.length) return comments;
+        
+        return comments.filter(comment => 
+          !completedTickets.some(ticket => ticket.comment_id === comment.id)
+        );
+      }, [comments, completedTickets]);
+      
+      return (
+        <div className="container">
+          <h1>Project Ticket System</h1>
+          
+          <div className="tabs">
+            <button 
+              className={`tab ${activeTab === 'open' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('open')}
+            >
+              Open Tickets ({openTickets.length})
+            </button>
+            <button 
+              className={`tab ${activeTab === 'completed' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('completed')}
+            >
+              Completed Tickets ({completedTickets.length})
+            </button>
+          </div>
+          
+          {isLoading ? (
+            <div className="loader">Loading tickets...</div>
+          ) : (
+            <>
+              {activeTab === 'open' && (
+                <div className="ticket-list">
+                  <h2>Open Tickets</h2>
+                  {openTickets.length === 0 ? (
+                    <div className="no-tickets">No open tickets</div>
+                  ) : (
+                    openTickets.map(comment => (
+                      <div key={comment.id} className="ticket">
+                        <div className="ticket-header">
+                          <div className="user-info">
+                            <img 
+                              src={`https://images.websim.com/avatar/${comment.author.username}`} 
+                              alt={`${comment.author.username}'s avatar`} 
+                              className="avatar" 
+                            />
+                            <span><strong>@{comment.author.username}</strong></span>
+                          </div>
+                          <span className="timestamp">
+                            {new Date(comment.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="ticket-content">
+                          {comment.content?.children?.[0]?.children?.[0]?.text || 'No content'}
+                        </div>
+                        
+                        {isCreator && (
+                          <div className="ticket-actions">
+                            <div className="input-group">
+                              <input 
+                                type="text" 
+                                placeholder="Enter project URL" 
+                                value={completeUrlInputs[comment.id] || ''} 
+                                onChange={e => handleUrlInputChange(comment.id, e.target.value)} 
+                              />
+                              <button 
+                                className="success" 
+                                onClick={() => markAsComplete(comment)}
+                              >
+                                Mark as Complete
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              
+              {activeTab === 'completed' && (
+                <div className="ticket-list">
+                  <h2>Completed Tickets</h2>
+                  {completedTickets.length === 0 ? (
+                    <div className="no-tickets">No completed tickets yet</div>
+                  ) : (
+                    completedTickets
+                      .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at))
+                      .map(ticket => (
+                        <div key={ticket.id} className="ticket ticket-completed">
+                          <div className="ticket-header">
+                            <div className="user-info">
+                              <img 
+                                src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
+                                alt={`${ticket.commenter_username}'s avatar`} 
+                                className="avatar" 
+                              />
+                              <span><strong>@{ticket.commenter_username}</strong></span>
+                            </div>
+                            <span className="timestamp">
+                              {new Date(ticket.commented_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="ticket-content">
+                            {ticket.comment_text}
+                          </div>
+                          <div>
+                            <span className="timestamp">Completed: {new Date(ticket.completed_at).toLocaleString()}</span>
+                            <a href={ticket.project_url} 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="completed-link">
+                              View Completed Project →
+                            </a>
+                          </div>
+                        </div>
+                      ))
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          
+          <div style={{marginTop: '30px', fontSize: '14px', color: 'var(--secondary)'}}>
+            <p>
+              Leave a comment on this page to request a project. The creator 
+              will create it and mark it as complete when done.
+            </p>
+            {isCreator && (
+              <p><strong>Creator View:</strong> You can mark tickets as complete by providing the project URL.</p>
+            )}
+          </div>
+        </div>
+      );
+    }
+    
+    ReactDOM.render(<App />, document.getElementById('app'));
+  </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
+
