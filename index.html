@@ -384,9 +384,26 @@
         const fetchComments = async () => {
           try {
             const project = await window.websim.getCurrentProject();
-            const response = await fetch(`/api/v1/projects/${project.id}/comments`);
-            const data = await response.json();
-            setComments(data.comments.data.map(item => item.comment));
+            let allComments = [];
+            let hasNextPage = true;
+            let cursor = null;
+            
+            while (hasNextPage) {
+              const url = new URL(`/api/v1/projects/${project.id}/comments`, window.location.origin);
+              url.searchParams.set('first', '100'); // Fetch 100 at a time
+              if (cursor) {
+                url.searchParams.set('after', cursor);
+              }
+              
+              const response = await fetch(url);
+              const data = await response.json();
+              
+              allComments = allComments.concat(data.comments.data.map(item => item.comment));
+              hasNextPage = data.comments.meta.has_next_page;
+              cursor = data.comments.meta.end_cursor;
+            }
+            
+            setComments(allComments);
           } catch (error) {
             console.error("Error fetching comments:", error);
           }
@@ -406,26 +423,20 @@
       }, [isLoading]); 
       
       useEffect(() => {
-        const unsubscribe = room.collection('completed_ticket').subscribe(async (tickets) => {
+        const unsubscribe = room.collection('completed_ticket').subscribe(tickets => {
           // Data migration: update any tickets without status to have status 'started'
-          const migrationPromises = tickets
-            .filter(ticket => !ticket.status)
-            .map(ticket => 
-              room.collection('completed_ticket').update(ticket.id, {
-                status: 'started'
-              }).catch(error => {
+          tickets.forEach(async (ticket) => {
+            if (!ticket.status) {
+              try {
+                await room.collection('completed_ticket').update(ticket.id, {
+                  status: 'started'
+                });
+              } catch (error) {
                 console.error("Error migrating ticket:", error);
-              })
-            );
-          
-          if (migrationPromises.length > 0) {
-            await Promise.all(migrationPromises);
-            // Refetch tickets after migration
-            const updatedTickets = room.collection('completed_ticket').getList();
-            setAllCompletedTickets(updatedTickets);
-          } else {
-            setAllCompletedTickets(tickets);
-          }
+              }
+            }
+          });
+          setAllCompletedTickets(tickets);
         });
 
         const initialFetchCompletedTickets = async () => {
@@ -434,11 +445,19 @@
         };
         initialFetchCompletedTickets();
 
+        const pollCompletedTickets = async () => {
+          const tickets = room.collection('completed_ticket').getList();
+          setAllCompletedTickets(tickets);
+        };
+        
+        const intervalId = setInterval(pollCompletedTickets, 7000);
+        
         return () => {
           unsubscribe();
+          clearInterval(intervalId);
         };
       }, [room]);
-
+      
       const handleUrlInputChange = (commentId, value) => {
         setCompleteUrlInputs(prev => ({
           ...prev,
@@ -518,18 +537,17 @@
       };
 
       const openTickets = useMemo(() => {
-        if (isLoading || allCompletedTickets === null || !comments.length) {
+        if (isLoading || allCompletedTickets === null) {
           return [];
         }
         
-        const completedCommentIds = new Set(allCompletedTickets.map(ticket => ticket.comment_id));
-        return comments
-          .filter(comment => !completedCommentIds.has(comment.id))
-          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        return comments.filter(comment => 
+          !allCompletedTickets.some(ticket => ticket.comment_id === comment.id)
+        ).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       }, [comments, allCompletedTickets, isLoading]); 
 
       const startedTickets = useMemo(() => {
-        if (isLoading || allCompletedTickets === null || !comments.length) {
+        if (isLoading || allCompletedTickets === null) {
           return [];
         }
         const commentIds = new Set(comments.map(c => c.id));
@@ -539,7 +557,7 @@
       }, [comments, allCompletedTickets, isLoading]);
 
       const completedTickets = useMemo(() => {
-        if (isLoading || allCompletedTickets === null || !comments.length) {
+        if (isLoading || allCompletedTickets === null) {
           return [];
         }
         const commentIds = new Set(comments.map(c => c.id));
