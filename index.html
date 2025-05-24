@@ -572,9 +572,25 @@
         }
         const commentIds = new Set(comments.map(c => c.id));
         return allCompletedTickets
-          .filter(ticket => !commentIds.has(ticket.comment_id))
+          .filter(ticket => !commentIds.has(ticket.comment_id) || ticket.status === 'archived')
           .sort((a, b) => new Date(b.final_completed_at || b.completed_at) - new Date(a.final_completed_at || a.completed_at));
       }, [comments, allCompletedTickets, isLoading]);
+
+      const archiveTicket = async (comment) => {
+        try {
+          await room.collection('completed_ticket').create({
+            comment_id: comment.id,
+            comment_text: comment.content?.children?.[0]?.children?.[0]?.text || 'No content',
+            commenter_username: comment.author.username,
+            commented_at: comment.created_at,
+            completed_at: new Date().toISOString(),
+            status: 'archived'
+          });
+        } catch (error) {
+          console.error("Error archiving ticket:", error);
+          alert("Failed to archive ticket. Please try again.");
+        }
+      };
 
       return (
         <div className="container">
@@ -659,6 +675,12 @@
                                 onClick={() => markAsComplete(comment)}
                               >
                                 Mark as Started
+                              </button>
+                              <button 
+                                className="secondary" 
+                                onClick={() => archiveTicket(comment)}
+                              >
+                                Archive
                               </button>
                             </div>
                           </div>
@@ -807,7 +829,10 @@
                               View Completed Project →
                             </a>
                             <p style={{fontSize: '0.9rem', color: 'var(--secondary)', marginTop: '10px'}}>
-                                This ticket is archived because the original comment was not found.
+                                {ticket.status === 'archived' ? 
+                                  'This ticket was manually archived.' :
+                                  'This ticket is archived because the original comment was not found.'
+                                }
                             </p>
                           </div>
                         </div>
