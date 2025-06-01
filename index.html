@@ -344,6 +344,19 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
     
+    // XSS protection function - sanitize input to only allow safe characters
+    const sanitizeInput = (input) => {
+      if (typeof input !== 'string') return '';
+      // Only allow alphanumeric, spaces, basic punctuation, and some safe symbols
+      return input.replace(/[^a-zA-Z0-9\s\.\,\!\?\-\(\)\[\]]/g, '').trim();
+    };
+    
+    // Sanitize text content for display
+    const sanitizeForDisplay = (text) => {
+      if (!text) return 'No content';
+      return sanitizeInput(text);
+    };
+    
     function App() {
       const [activeTab, setActiveTab] = useState('open');
       const [comments, setComments] = useState([]);
@@ -472,17 +485,19 @@
             alert("Please enter a project URL");
             return;
           }
-          if (!url.match(/^https?:\/\/.+/)) {
+          // Sanitize URL input
+          const sanitizedUrl = sanitizeInput(url);
+          if (!sanitizedUrl.match(/^https?:\/\/.+/)) {
             alert("Please enter a valid project URL (e.g., http://example.com or https://example.com)");
             return;
           }
           
           await room.collection('completed_ticket').create({
             comment_id: comment.id,
-            comment_text: comment.content?.children?.[0]?.children?.[0]?.text || 'No content',
-            commenter_username: comment.author.username,
+            comment_text: sanitizeInput(comment.content?.children?.[0]?.children?.[0]?.text || 'No content'),
+            commenter_username: sanitizeInput(comment.author.username),
             commented_at: comment.created_at,
-            project_url: url,
+            project_url: sanitizedUrl,
             completed_at: new Date().toISOString(),
             status: 'started'
           });
@@ -506,14 +521,16 @@
             alert("Please enter a completed project URL");
             return;
           }
-          if (!url.match(/^https?:\/\/.+/)) {
+          // Sanitize URL input
+          const sanitizedUrl = sanitizeInput(url);
+          if (!sanitizedUrl.match(/^https?:\/\/.+/)) {
             alert("Please enter a valid project URL (e.g., http://example.com or https://example.com)");
             return;
           }
           
           await room.collection('completed_ticket').update(ticket.id, {
             status: 'completed',
-            final_project_url: url,
+            final_project_url: sanitizedUrl,
             final_completed_at: new Date().toISOString()
           });
           
@@ -580,8 +597,8 @@
         try {
           await room.collection('completed_ticket').create({
             comment_id: comment.id,
-            comment_text: comment.content?.children?.[0]?.children?.[0]?.text || 'No content',
-            commenter_username: comment.author.username,
+            comment_text: sanitizeInput(comment.content?.children?.[0]?.children?.[0]?.text || 'No content'),
+            commenter_username: sanitizeInput(comment.author.username),
             commented_at: comment.created_at,
             completed_at: new Date().toISOString(),
             status: 'archived'
@@ -658,7 +675,7 @@
                           </span>
                         </div>
                         <div className="ticket-content">
-                          {comment.content?.children?.[0]?.children?.[0]?.text || 'No content'}
+                          {sanitizeForDisplay(comment.content?.children?.[0]?.children?.[0]?.text)}
                         </div>
                         
                         {isCreator && (
@@ -716,7 +733,7 @@
                             </span>
                           </div>
                           <div className="ticket-content">
-                            {ticket.comment_text}
+                            {sanitizeForDisplay(ticket.comment_text)}
                           </div>
                           <div>
                             <span className="timestamp">Started: {new Date(ticket.completed_at).toLocaleString()}</span>
@@ -776,7 +793,7 @@
                             </span>
                           </div>
                           <div className="ticket-content">
-                            {ticket.comment_text}
+                            {sanitizeForDisplay(ticket.comment_text)}
                           </div>
                           <div>
                             <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
@@ -818,7 +835,7 @@
                             </span>
                           </div>
                           <div className="ticket-content">
-                            {ticket.comment_text}
+                            {sanitizeForDisplay(ticket.comment_text)}
                           </div>
                           <div>
                             <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
