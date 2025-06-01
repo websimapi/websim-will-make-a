@@ -1,157 +1,863 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Top-Down Player Game</title>
-    <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            background-color: #333;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            font-family: Arial, sans-serif;
-            color: white;
-        }
-        #gameCanvas {
-            border: 2px solid #fff;
-            background-color: #444; /* A slightly lighter background for the game area */
-        }
-        .controls-info {
-            margin-top: 20px;
-            font-size: 1rem;
-            color: #ccc;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comment Ticket System</title>
+  <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --primary: #4361ee;
+      --primary-light: #4895ef;
+      --secondary: #6c757d;
+      --success: #38c172;
+      --danger: #e3342f;
+      --light: #f8f9fa;
+      --dark: #343a40;
+      --background: #f0f2f5;
+      --card-background: #ffffff;
+      --text: #333;
+      --border-radius: 8px;
+      --box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      --archived: #ffc107; /* Color for archived tickets */
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    
+    h1 {
+      color: var(--dark);
+      margin-bottom: 1.5rem;
+      font-size: 2rem;
+      text-align: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eaeaea;
+    }
+    
+    .tabs {
+      display: flex;
+      margin-bottom: 25px;
+      border-radius: var(--border-radius);
+      background-color: var(--card-background);
+      padding: 10px;
+      box-shadow: var(--box-shadow);
+      overflow: hidden;
+    }
+    
+    .tab {
+      flex: 1;
+      padding: 12px 20px;
+      cursor: pointer;
+      background-color: transparent;
+      border: none;
+      border-radius: var(--border-radius);
+      margin: 0 5px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      color: var(--secondary);
+      position: relative;
+      overflow: hidden; /* Be careful if count is outside */
+      text-align: center;
+      font-size: 15px;
+    }
+    
+    .tab.active {
+      background-color: var(--primary);
+      color: white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      transform: translateY(-2px);
+    }
+    
+    .tab:hover:not(.active) {
+      background-color: var(--light);
+      color: var(--primary);
+    }
+    
+    /* General tab count styles (for Open and Completed) */
+    .tab > .count:not(.archived-count) { /* Make specific to not affect archived-count */
+      display: inline-block;
+      background-color: rgba(255,255,255,0.2); /* For active tab */
+      border-radius: 12px;
+      padding: 2px 8px;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+    .tab:not(.active) > .count:not(.archived-count) {
+      background-color: var(--primary-light);
+      color: white;
+    }
+
+    /* Archived tab specific icon and count */
+    .tab.tab-archived-icon {
+      flex: none; /* Allow this tab to size to its content */
+      display: flex; /* For centering content */
+      align-items: center;
+      justify-content: center;
+      padding: 12px 15px; /* Adjusted padding for icon */
+      overflow: visible; /* Allow count badge to overflow if positioned outside */
+    }
+
+    .trash-icon {
+      width: 20px; 
+      height: 20px;
+      fill: currentColor; /* Inherits color from button text color */
+      transition: fill 0.3s ease;
+    }
+
+    .archived-count-wrapper { /* New wrapper for icon and its count */
+        position: relative;
+        display: inline-flex; /* Or flex, to align icon properly */
+        align-items: center;
+    }
+
+    .tab.tab-archived-icon .archived-count {
+      display: none; 
+      position: absolute;
+      top: 0px; 
+      right: 0px;
+      transform: translate(45%, -45%); /* Position top-right of the icon */
+      background-color: var(--primary-light); 
+      color: white;
+      border-radius: 10px; 
+      padding: 2px 5px;
+      font-size: 10px;
+      line-height: 1;
+      font-weight: bold;
+      z-index: 10; /* Ensure it's above other elements */
+      pointer-events: none; /* So it doesn't interfere with button hover */
+    }
+
+    .tab.tab-archived-icon:hover .archived-count {
+      display: inline-block; 
+    }
+    
+    .ticket-list {
+      margin-top: 20px;
+    }
+    
+    .ticket-list h2 {
+      margin-bottom: 20px;
+      color: var(--primary);
+      font-size: 1.5rem;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--primary-light);
+    }
+    
+    .ticket {
+      background-color: var(--card-background);
+      border-radius: var(--border-radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--box-shadow);
+      border-left: 4px solid var(--primary);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    
+    .ticket:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 10px rgba(0,0,0,0.15);
+    }
+    
+    .ticket-completed {
+      border-left: 4px solid var(--success);
+    }
+
+    .ticket-archived { /* Style for archived tickets */
+      border-left: 4px solid var(--archived);
+      opacity: 0.8;
+    }
+    
+    .ticket-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eaeaea;
+    }
+    
+    .user-info {
+      display: flex;
+      align-items: center;
+    }
+    
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      margin-right: 12px;
+      border: 2px solid var(--primary-light);
+    }
+    
+    .timestamp {
+      color: var(--secondary);
+      font-size: 0.85rem;
+      font-style: italic;
+    }
+    
+    .ticket-content {
+      margin-bottom: 15px;
+      line-height: 1.6;
+      padding: 10px;
+      background-color: #f9f9f9;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    
+    .ticket-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    
+    .input-group {
+      display: flex;
+      margin-top: 10px;
+      gap: 10px;
+      width: 100%;
+    }
+    
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: var(--border-radius);
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+    
+    input[type="text"]:focus {
+      border-color: var(--primary);
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.2);
+    }
+    
+    button {
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: var(--border-radius);
+      padding: 10px 18px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    button:hover {
+      background-color: var(--primary-light);
+      transform: translateY(-2px);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    
+    button.secondary {
+      background-color: var(--secondary);
+    }
+    
+    button.success {
+      background-color: var(--success);
+    }
+    
+    .completed-link {
+      display: inline-flex;
+      align-items: center;
+      margin-top: 12px;
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+      padding: 8px 16px;
+      background-color: rgba(67, 97, 238, 0.1);
+      border-radius: var(--border-radius);
+      transition: all 0.2s;
+    }
+    
+    .completed-link:hover {
+      background-color: rgba(67, 97, 238, 0.2);
+      transform: translateX(3px);
+    }
+    
+    .loader {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 30px 0;
+      height: 100px;
+    }
+    
+    .loader:after {
+      content: "";
+      width: 40px;
+      height: 40px;
+      border: 4px solid #ddd;
+      border-top: 4px solid var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .no-tickets {
+      text-align: center;
+      padding: 40px;
+      color: var(--secondary);
+      font-style: italic;
+      background-color: var(--card-background);
+      border-radius: var(--border-radius);
+      box-shadow: var(--box-shadow);
+    }
+
+    .footer-message {
+      margin-top: 40px;
+      padding: 20px;
+      background-color: var(--card-background);
+      border-radius: var(--border-radius);
+      box-shadow: var(--box-shadow);
+      font-size: 14px;
+      color: var(--secondary);
+      text-align: center;
+    }
+  </style>
 </head>
 <body>
-    <h1>Top-Down Game</h1>
-    <canvas id="gameCanvas"></canvas>
-    <div class="controls-info">
-        Use Arrow Keys (Up, Down, Left, Right) to move the player.
-    </div>
+  <div id="app"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+    
+    function App() {
+      const [activeTab, setActiveTab] = useState('open');
+      const [comments, setComments] = useState([]);
+      const [allCompletedTickets, setAllCompletedTickets] = useState(null); 
+      const [isLoading, setIsLoading] = useState(true);
+      const [isCreator, setIsCreator] = useState(false);
+      const [creatorUsername, setCreatorUsername] = useState('');
+      const [currentUser, setCurrentUser] = useState(null);
+      const [completeUrlInputs, setCompleteUrlInputs] = useState({});
+      const [completeTicketInputs, setCompleteTicketInputs] = useState({});
 
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-
-        // Game settings
-        const canvasWidth = 600;
-        const canvasHeight = 400;
-        canvas.width = canvasWidth;
-        canvas.height = canvasHeight;
-
-        // Player properties
-        const player = {
-            x: canvasWidth / 2 - 15, // Start in center
-            y: canvasHeight / 2 - 15, // Start in center
-            width: 30,
-            height: 30,
-            color: '#4CAF50', // Green
-            speed: 4,
-            dx: 0, // Change in x
-            dy: 0  // Change in y
+      const room = useMemo(() => new WebsimSocket(), []);
+      
+      useEffect(() => {
+        const initApp = async () => {
+          try {
+            const project = await window.websim.getCurrentProject();
+            
+            const creator = await window.websim.getCreatedBy();
+            setCreatorUsername(creator.username);
+            
+            const user = await window.websim.getUser();
+            setCurrentUser(user);
+            
+            setIsCreator(user && creator && user.username === creator.username);
+            
+            setIsLoading(false);
+          } catch (error) {
+            console.error("Error initializing app:", error);
+            setIsLoading(false);
+          }
         };
-
-        // Keyboard input handling
-        const keys = {
-            ArrowUp: false,
-            ArrowDown: false,
-            ArrowLeft: false,
-            ArrowRight: false
-        };
-
-        function handleKeyDown(e) {
-            if (e.key in keys) {
-                keys[e.key] = true;
-            }
-        }
-
-        function handleKeyUp(e) {
-            if (e.key in keys) {
-                keys[e.key] = false;
-            }
-        }
-
-        document.addEventListener('keydown', handleKeyDown);
-        document.addEventListener('keyup', handleKeyUp);
-
-        function updatePlayerPosition() {
-            player.dx = 0;
-            player.dy = 0;
-
-            if (keys.ArrowUp) {
-                player.dy = -player.speed;
-            }
-            if (keys.ArrowDown) {
-                player.dy = player.speed;
-            }
-            if (keys.ArrowLeft) {
-                player.dx = -player.speed;
-            }
-            if (keys.ArrowRight) {
-                player.dx = player.speed;
+        
+        initApp();
+      }, []);
+      
+      useEffect(() => {
+        const fetchComments = async () => {
+          try {
+            const project = await window.websim.getCurrentProject();
+            let allComments = [];
+            let hasNextPage = true;
+            let cursor = null;
+            
+            while (hasNextPage) {
+              const url = new URL(`/api/v1/projects/${project.id}/comments`, window.location.origin);
+              url.searchParams.set('first', '100'); // Fetch 100 at a time
+              if (cursor) {
+                url.searchParams.set('after', cursor);
+              }
+              
+              const response = await fetch(url);
+              const data = await response.json();
+              
+              allComments = allComments.concat(data.comments.data.map(item => item.comment));
+              hasNextPage = data.comments.meta.has_next_page;
+              cursor = data.comments.meta.end_cursor;
             }
             
-            // Normalize diagonal movement (optional but good practice)
-            if (player.dx !== 0 && player.dy !== 0) {
-                const factor = Math.sqrt(2);
-                player.dx /= factor;
-                player.dy /= factor;
-            }
-
-
-            // Move player
-            player.x += player.dx;
-            player.y += player.dy;
-
-            // Keep player within canvas bounds
-            if (player.x < 0) {
-                player.x = 0;
-            }
-            if (player.x + player.width > canvasWidth) {
-                player.x = canvasWidth - player.width;
-            }
-            if (player.y < 0) {
-                player.y = 0;
-            }
-            if (player.y + player.height > canvasHeight) {
-                player.y = canvasHeight - player.height;
-            }
+            setComments(allComments);
+          } catch (error) {
+            console.error("Error fetching comments:", error);
+          }
+        };
+        
+        if (!isLoading) {
+          fetchComments();
         }
+        
+        const intervalId = setInterval(() => {
+            if (!isLoading) {
+                 fetchComments();
+            }
+        }, 7000);
+        
+        return () => clearInterval(intervalId);
+      }, [isLoading]); 
+      
+      useEffect(() => {
+        const unsubscribe = room.collection('completed_ticket').subscribe(tickets => {
+          // Data migration: update any tickets without status to have status 'started'
+          tickets.forEach(async (ticket) => {
+            if (!ticket.status) {
+              try {
+                await room.collection('completed_ticket').update(ticket.id, {
+                  status: 'started'
+                });
+              } catch (error) {
+                console.error("Error migrating ticket:", error);
+              }
+            }
+          });
+          setAllCompletedTickets(tickets);
+        });
 
-        function drawPlayer() {
-            ctx.fillStyle = player.color;
-            ctx.fillRect(player.x, player.y, player.width, player.height);
-            
-            // Add a small "front" indicator if desired
-            ctx.fillStyle = 'rgba(0,0,0,0.3)';
-            if (keys.ArrowUp) ctx.fillRect(player.x + player.width/2 - 2, player.y, 4, 4);
-            else if (keys.ArrowDown) ctx.fillRect(player.x + player.width/2 - 2, player.y + player.height - 4, 4, 4);
-            else if (keys.ArrowLeft) ctx.fillRect(player.x, player.y + player.height/2 - 2, 4, 4);
-            else if (keys.ArrowRight) ctx.fillRect(player.x + player.width - 4, player.y + player.height/2 - 2, 4, 4);
+        const initialFetchCompletedTickets = async () => {
+            const tickets = room.collection('completed_ticket').getList();
+            setAllCompletedTickets(tickets);
+        };
+        initialFetchCompletedTickets();
+
+        const pollCompletedTickets = async () => {
+          const tickets = room.collection('completed_ticket').getList();
+          setAllCompletedTickets(tickets);
+        };
+        
+        const intervalId = setInterval(pollCompletedTickets, 7000);
+        
+        return () => {
+          unsubscribe();
+          clearInterval(intervalId);
+        };
+      }, [room]);
+      
+      const handleUrlInputChange = (commentId, value) => {
+        setCompleteUrlInputs(prev => ({
+          ...prev,
+          [commentId]: value
+        }));
+      };
+      
+      const markAsComplete = async (comment) => {
+        try {
+          const url = completeUrlInputs[comment.id];
+          if (!url || !url.trim()) {
+            alert("Please enter a project URL");
+            return;
+          }
+          if (!url.match(/^https?:\/\/.+/)) {
+            alert("Please enter a valid project URL (e.g., http://example.com or https://example.com)");
+            return;
+          }
+          
+          await room.collection('completed_ticket').create({
+            comment_id: comment.id,
+            comment_text: comment.content?.children?.[0]?.children?.[0]?.text || 'No content',
+            commenter_username: comment.author.username,
+            commented_at: comment.created_at,
+            project_url: url,
+            completed_at: new Date().toISOString(),
+            status: 'started'
+          });
+
+          setCompleteUrlInputs(prev => {
+            const newInputs = {...prev};
+            delete newInputs[comment.id];
+            return newInputs;
+          });
+          
+        } catch (error) {
+          console.error("Error marking ticket as complete:", error);
+          alert("Failed to mark ticket as complete. Please try again.");
         }
+      };
 
-        function clearCanvas() {
-            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+      const markTicketAsCompleted = async (ticket) => {
+        try {
+          const url = completeTicketInputs[ticket.id];
+          if (!url || !url.trim()) {
+            alert("Please enter a completed project URL");
+            return;
+          }
+          if (!url.match(/^https?:\/\/.+/)) {
+            alert("Please enter a valid project URL (e.g., http://example.com or https://example.com)");
+            return;
+          }
+          
+          await room.collection('completed_ticket').update(ticket.id, {
+            status: 'completed',
+            final_project_url: url,
+            final_completed_at: new Date().toISOString()
+          });
+          
+          setCompleteTicketInputs(prev => {
+            const newInputs = {...prev};
+            delete newInputs[ticket.id];
+            return newInputs;
+          });
+          
+        } catch (error) {
+          console.error("Error marking ticket as completed:", error);
+          alert("Failed to mark ticket as completed. Please try again.");
         }
+      };
 
-        function gameLoop() {
-            clearCanvas();
-            updatePlayerPosition();
-            drawPlayer();
-            requestAnimationFrame(gameLoop);
+      const handleCompleteTicketInputChange = (ticketId, value) => {
+        setCompleteTicketInputs(prev => ({
+          ...prev,
+          [ticketId]: value
+        }));
+      };
+
+      const openTickets = useMemo(() => {
+        if (isLoading || allCompletedTickets === null) {
+          return [];
         }
+        
+        return comments.filter(comment => 
+          !allCompletedTickets.some(ticket => ticket.comment_id === comment.id)
+        ).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      }, [comments, allCompletedTickets, isLoading]); 
 
-        // Start the game loop
-        gameLoop();
+      const startedTickets = useMemo(() => {
+        if (isLoading || allCompletedTickets === null) {
+          return [];
+        }
+        const commentIds = new Set(comments.map(c => c.id));
+        return allCompletedTickets
+          .filter(ticket => commentIds.has(ticket.comment_id) && (!ticket.status || ticket.status === 'started'))
+          .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));
+      }, [comments, allCompletedTickets, isLoading]);
 
-        console.log("Game initialized. Player should be controllable with arrow keys.");
-    </script>
+      const completedTickets = useMemo(() => {
+        if (isLoading || allCompletedTickets === null) {
+          return [];
+        }
+        const commentIds = new Set(comments.map(c => c.id));
+        return allCompletedTickets
+          .filter(ticket => commentIds.has(ticket.comment_id) && ticket.status === 'completed')
+          .sort((a, b) => new Date(b.final_completed_at || b.completed_at) - new Date(a.final_completed_at || a.completed_at));
+      }, [comments, allCompletedTickets, isLoading]);
+
+      const archivedTickets = useMemo(() => {
+        if (isLoading || allCompletedTickets === null) {
+          return [];
+        }
+        const commentIds = new Set(comments.map(c => c.id));
+        return allCompletedTickets
+          .filter(ticket => !commentIds.has(ticket.comment_id) || ticket.status === 'archived')
+          .sort((a, b) => new Date(b.final_completed_at || b.completed_at) - new Date(a.final_completed_at || a.completed_at));
+      }, [comments, allCompletedTickets, isLoading]);
+
+      const archiveTicket = async (comment) => {
+        try {
+          await room.collection('completed_ticket').create({
+            comment_id: comment.id,
+            comment_text: comment.content?.children?.[0]?.children?.[0]?.text || 'No content',
+            commenter_username: comment.author.username,
+            commented_at: comment.created_at,
+            completed_at: new Date().toISOString(),
+            status: 'archived'
+          });
+        } catch (error) {
+          console.error("Error archiving ticket:", error);
+          alert("Failed to archive ticket. Please try again.");
+        }
+      };
+
+      return (
+        <div className="container">
+          <h1>{creatorUsername || 'Creator'} will make a websim for each comment!</h1>
+          
+          <div className="tabs">
+            <button 
+              className={`tab ${activeTab === 'open' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('open')}
+            >
+              Open Tickets <span className="count">{openTickets.length}</span>
+            </button>
+            <button 
+              className={`tab ${activeTab === 'started' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('started')}
+            >
+              Started Tickets <span className="count">{startedTickets ? startedTickets.length : 0}</span>
+            </button>
+            <button 
+              className={`tab ${activeTab === 'completed' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('completed')}
+            >
+              Completed Tickets <span className="count">{completedTickets ? completedTickets.length : 0}</span>
+            </button>
+            <button 
+              className={`tab tab-archived-icon ${activeTab === 'archived' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('archived')}
+              title="Archived Tickets"
+            >
+              <span className="archived-count-wrapper">
+                <svg className="trash-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+                  <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+                </svg>
+                <span className="count archived-count">{archivedTickets ? archivedTickets.length : 0}</span>
+              </span>
+            </button>
+          </div>
+          
+          {isLoading && allCompletedTickets === null ? (
+            <div className="loader"></div>
+          ) : (
+            <>
+              {activeTab === 'open' && (
+                <div className="ticket-list">
+                  <h2>Open Tickets</h2>
+                  {allCompletedTickets === null ? (
+                    <div className="loader"></div> 
+                  ) : openTickets.length === 0 ? (
+                    <div className="no-tickets">No open tickets</div>
+                  ) : (
+                    openTickets.map(comment => (
+                      <div key={comment.id} className="ticket">
+                        <div className="ticket-header">
+                          <div className="user-info">
+                            <img 
+                              src={`https://images.websim.com/avatar/${comment.author.username}`} 
+                              alt={`${comment.author.username}'s avatar`} 
+                              className="avatar" 
+                            />
+                            <span><strong>@{comment.author.username}</strong></span>
+                          </div>
+                          <span className="timestamp">
+                            {new Date(comment.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="ticket-content">
+                          {comment.content?.children?.[0]?.children?.[0]?.text || 'No content'}
+                        </div>
+                        
+                        {isCreator && (
+                          <div className="ticket-actions">
+                            <div className="input-group">
+                              <input 
+                                type="text" 
+                                placeholder="Enter project URL (e.g. https://...)" 
+                                value={completeUrlInputs[comment.id] || ''} 
+                                onChange={e => handleUrlInputChange(comment.id, e.target.value)} 
+                              />
+                              <button 
+                                className="success" 
+                                onClick={() => markAsComplete(comment)}
+                              >
+                                Mark as Started
+                              </button>
+                              <button 
+                                className="secondary" 
+                                onClick={() => archiveTicket(comment)}
+                              >
+                                Archive
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              
+              {activeTab === 'started' && (
+                <div className="ticket-list">
+                  <h2>Started Tickets</h2>
+                  {allCompletedTickets === null ? (
+                     <div className="loader"></div> 
+                  ) : startedTickets.length === 0 ? (
+                    <div className="no-tickets">No started tickets yet</div>
+                  ) : (
+                    startedTickets
+                      .map(ticket => (
+                        <div key={ticket.id} className="ticket ticket-completed">
+                          <div className="ticket-header">
+                            <div className="user-info">
+                              <img 
+                                src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
+                                alt={`${ticket.commenter_username}'s avatar`} 
+                                className="avatar" 
+                              />
+                              <span><strong>@{ticket.commenter_username}</strong></span>
+                            </div>
+                            <span className="timestamp">
+                              {new Date(ticket.commented_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="ticket-content">
+                            {ticket.comment_text}
+                          </div>
+                          <div>
+                            <span className="timestamp">Started: {new Date(ticket.completed_at).toLocaleString()}</span>
+                            <a href={ticket.project_url} 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="completed-link">
+                              View Work in Progress →
+                            </a>
+                            {isCreator && (
+                              <div className="ticket-actions" style={{marginTop: '15px'}}>
+                                <div className="input-group">
+                                  <input 
+                                    type="text" 
+                                    placeholder="Enter final completed project URL" 
+                                    value={completeTicketInputs[ticket.id] || ''} 
+                                    onChange={e => handleCompleteTicketInputChange(ticket.id, e.target.value)} 
+                                  />
+                                  <button 
+                                    className="success" 
+                                    onClick={() => markTicketAsCompleted(ticket)}
+                                  >
+                                    Mark as Completed
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                  )}
+                </div>
+              )}
+              
+              {activeTab === 'completed' && (
+                <div className="ticket-list">
+                  <h2>Completed Tickets</h2>
+                  {allCompletedTickets === null ? (
+                     <div className="loader"></div> 
+                  ) : completedTickets.length === 0 ? (
+                    <div className="no-tickets">No completed tickets yet</div>
+                  ) : (
+                    completedTickets
+                      .map(ticket => (
+                        <div key={ticket.id} className="ticket ticket-completed">
+                          <div className="ticket-header">
+                            <div className="user-info">
+                              <img 
+                                src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
+                                alt={`${ticket.commenter_username}'s avatar`} 
+                                className="avatar" 
+                              />
+                              <span><strong>@{ticket.commenter_username}</strong></span>
+                            </div>
+                            <span className="timestamp">
+                              {new Date(ticket.commented_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="ticket-content">
+                            {ticket.comment_text}
+                          </div>
+                          <div>
+                            <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
+                            <a href={ticket.final_project_url || ticket.project_url} 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="completed-link">
+                              View Completed Project →
+                            </a>
+                          </div>
+                        </div>
+                      ))
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'archived' && (
+                <div className="ticket-list">
+                  <h2>Archived Tickets</h2>
+                  {allCompletedTickets === null ? (
+                     <div className="loader"></div> 
+                  ) : archivedTickets.length === 0 ? (
+                    <div className="no-tickets">No archived tickets</div>
+                  ) : (
+                    archivedTickets
+                      .map(ticket => (
+                        <div key={ticket.id} className="ticket ticket-archived">
+                          <div className="ticket-header">
+                            <div className="user-info">
+                              <img 
+                                src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
+                                alt={`${ticket.commenter_username}'s avatar`} 
+                                className="avatar" 
+                              />
+                              <span><strong>@{ticket.commenter_username}</strong></span>
+                            </div>
+                            <span className="timestamp">
+                              Original Comment: {new Date(ticket.commented_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="ticket-content">
+                            {ticket.comment_text}
+                          </div>
+                          <div>
+                            <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
+                            <a href={ticket.final_project_url || ticket.project_url} 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="completed-link">
+                              View Completed Project →
+                            </a>
+                            <p style={{fontSize: '0.9rem', color: 'var(--secondary)', marginTop: '10px'}}>
+                                {ticket.status === 'archived' ? 
+                                  'This ticket was manually archived.' :
+                                  'This ticket is archived because the original comment was not found.'
+                                }
+                            </p>
+                          </div>
+                        </div>
+                      ))
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          
+          <div className="footer-message">
+            <p>
+              Leave a comment on this page to request a project. The creator 
+              (<strong>{creatorUsername || 'page owner'}</strong>) will create it and mark it as complete when done.
+            </p>
+            {isCreator && (
+              <p><strong>Creator View:</strong> You can mark tickets as started and completed by providing the project URL.</p>
+            )}
+          </div>
+        </div>
+      );
+    }
+    
+    ReactDOM.render(<App />, document.getElementById('app'));
+  </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
