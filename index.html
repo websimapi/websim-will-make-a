@@ -165,7 +165,6 @@
       box-shadow: var(--box-shadow);
       border-left: 4px solid var(--primary);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
-      position: relative;
     }
     
     .ticket:hover {
@@ -337,141 +336,6 @@
       color: var(--secondary);
       text-align: center;
     }
-
-    .ticket-images {
-      position: absolute;
-      bottom: 15px;
-      right: 15px;
-      display: flex;
-      flex-direction: column-reverse;
-      gap: 5px;
-      z-index: 5;
-    }
-
-    .image-thumbnail {
-      width: 128px;
-      height: 128px;
-      object-fit: cover;
-      border-radius: 8px;
-      cursor: pointer;
-      border: 2px solid white;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-      transition: transform 0.2s ease;
-    }
-
-    .image-thumbnail:hover {
-      transform: scale(1.05);
-    }
-
-    .image-stack {
-      position: relative;
-    }
-
-    .image-stack .image-thumbnail:not(:first-child) {
-      margin-top: -10px;
-      transform: translateX(-5px) rotate(-2deg);
-    }
-
-    .image-stack .image-thumbnail:nth-child(3) {
-      transform: translateX(-10px) rotate(2deg);
-    }
-
-    .image-counter {
-      position: absolute;
-      top: 5px;
-      right: 5px;
-      background-color: rgba(0,0,0,0.7);
-      color: white;
-      padding: 2px 6px;
-      border-radius: 10px;
-      font-size: 11px;
-      font-weight: bold;
-    }
-
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(0,0,0,0.8);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
-    }
-
-    .modal-content {
-      position: relative;
-      max-width: 90vw;
-      max-height: 90vh;
-      background-color: white;
-      border-radius: 12px;
-      overflow: hidden;
-    }
-
-    .modal-image {
-      max-width: 100%;
-      max-height: 80vh;
-      object-fit: contain;
-      display: block;
-    }
-
-    .modal-nav {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      background-color: rgba(0,0,0,0.5);
-      color: white;
-      border: none;
-      padding: 15px 20px;
-      cursor: pointer;
-      font-size: 18px;
-      border-radius: 50%;
-      transition: background-color 0.2s;
-    }
-
-    .modal-nav:hover {
-      background-color: rgba(0,0,0,0.7);
-    }
-
-    .modal-nav.prev {
-      left: 15px;
-    }
-
-    .modal-nav.next {
-      right: 15px;
-    }
-
-    .modal-close {
-      position: absolute;
-      top: 15px;
-      right: 15px;
-      background-color: rgba(0,0,0,0.5);
-      color: white;
-      border: none;
-      padding: 10px 15px;
-      cursor: pointer;
-      font-size: 16px;
-      border-radius: 50%;
-      transition: background-color 0.2s;
-    }
-
-    .modal-close:hover {
-      background-color: rgba(0,0,0,0.7);
-    }
-
-    .modal-counter {
-      position: absolute;
-      bottom: 15px;
-      left: 50%;
-      transform: translateX(-50%);
-      background-color: rgba(0,0,0,0.7);
-      color: white;
-      padding: 8px 16px;
-      border-radius: 20px;
-      font-size: 14px;
-    }
   </style>
 </head>
 <body>
@@ -490,9 +354,6 @@
       const [currentUser, setCurrentUser] = useState(null);
       const [completeUrlInputs, setCompleteUrlInputs] = useState({});
       const [completeTicketInputs, setCompleteTicketInputs] = useState({});
-      const [modalImages, setModalImages] = useState([]);
-      const [currentImageIndex, setCurrentImageIndex] = useState(0);
-      const [showModal, setShowModal] = useState(false);
 
       const room = useMemo(() => new WebsimSocket(), []);
       
@@ -731,72 +592,6 @@
         }
       };
 
-      const extractImagesFromContent = (content) => {
-        if (!content || !content.children) return [];
-        
-        const images = [];
-        
-        const traverseContent = (node) => {
-          if (node.type === 'image') {
-            images.push({
-              url: node.url,
-              alt: node.alt || 'Image'
-            });
-          }
-          
-          if (node.children) {
-            node.children.forEach(traverseContent);
-          }
-        };
-        
-        content.children.forEach(traverseContent);
-        return images;
-      };
-
-      const openImageModal = (images, startIndex = 0) => {
-        setModalImages(images);
-        setCurrentImageIndex(startIndex);
-        setShowModal(true);
-      };
-
-      const closeModal = () => {
-        setShowModal(false);
-        setModalImages([]);
-        setCurrentImageIndex(0);
-      };
-
-      const nextImage = () => {
-        setCurrentImageIndex((prev) => (prev + 1) % modalImages.length);
-      };
-
-      const prevImage = () => {
-        setCurrentImageIndex((prev) => (prev - 1 + modalImages.length) % modalImages.length);
-      };
-
-      const renderTicketImages = (comment) => {
-        const images = extractImagesFromContent(comment.content);
-        if (images.length === 0) return null;
-
-        return (
-          <div className="ticket-images">
-            <div className={`image-stack ${images.length > 1 ? 'multiple' : ''}`}>
-              {images.slice(0, 3).map((image, index) => (
-                <img
-                  key={index}
-                  src={image.url}
-                  alt={image.alt}
-                  className="image-thumbnail"
-                  onClick={() => openImageModal(images, index)}
-                />
-              ))}
-              {images.length > 3 && (
-                <div className="image-counter">+{images.length - 3}</div>
-              )}
-            </div>
-          </div>
-        );
-      };
-
       return (
         <div className="container">
           <h1>{creatorUsername || 'Creator'} will make a websim for each comment!</h1>
@@ -866,8 +661,6 @@
                           {comment.content?.children?.[0]?.children?.[0]?.text || 'No content'}
                         </div>
                         
-                        {renderTicketImages(comment)}
-                        
                         {isCreator && (
                           <div className="ticket-actions">
                             <div className="input-group">
@@ -907,59 +700,53 @@
                     <div className="no-tickets">No started tickets yet</div>
                   ) : (
                     startedTickets
-                      .map(ticket => {
-                        const originalComment = comments.find(c => c.id === ticket.comment_id);
-                        return (
-                          <div key={ticket.id} className="ticket ticket-completed">
-                            <div className="ticket-header">
-                              <div className="user-info">
-                                <img 
-                                  src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
-                                  alt={`${ticket.commenter_username}'s avatar`} 
-                                  className="avatar" 
-                                />
-                                <span><strong>@{ticket.commenter_username}</strong></span>
-                              </div>
-                              <span className="timestamp">
-                                {new Date(ticket.commented_at).toLocaleString()}
-                              </span>
+                      .map(ticket => (
+                        <div key={ticket.id} className="ticket ticket-completed">
+                          <div className="ticket-header">
+                            <div className="user-info">
+                              <img 
+                                src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
+                                alt={`${ticket.commenter_username}'s avatar`} 
+                                className="avatar" 
+                              />
+                              <span><strong>@{ticket.commenter_username}</strong></span>
                             </div>
-                            <div className="ticket-content">
-                              {ticket.comment_text}
-                            </div>
-                            
-                            {originalComment && renderTicketImages(originalComment)}
-                            
-                            <div>
-                              <span className="timestamp">Started: {new Date(ticket.completed_at).toLocaleString()}</span>
-                              <a href={ticket.project_url} 
-                                 target="_blank" 
-                                 rel="noopener noreferrer" 
-                                 className="completed-link">
-                                View Work in Progress →
-                              </a>
-                              {isCreator && (
-                                <div className="ticket-actions" style={{marginTop: '15px'}}>
-                                  <div className="input-group">
-                                    <input 
-                                      type="text" 
-                                      placeholder="Enter final completed project URL" 
-                                      value={completeTicketInputs[ticket.id] || ''} 
-                                      onChange={e => handleCompleteTicketInputChange(ticket.id, e.target.value)} 
-                                    />
-                                    <button 
-                                      className="success" 
-                                      onClick={() => markTicketAsCompleted(ticket)}
-                                    >
-                                      Mark as Completed
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
+                            <span className="timestamp">
+                              {new Date(ticket.commented_at).toLocaleString()}
+                            </span>
                           </div>
-                        );
-                      })
+                          <div className="ticket-content">
+                            {ticket.comment_text}
+                          </div>
+                          <div>
+                            <span className="timestamp">Started: {new Date(ticket.completed_at).toLocaleString()}</span>
+                            <a href={ticket.project_url} 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="completed-link">
+                              View Work in Progress →
+                            </a>
+                            {isCreator && (
+                              <div className="ticket-actions" style={{marginTop: '15px'}}>
+                                <div className="input-group">
+                                  <input 
+                                    type="text" 
+                                    placeholder="Enter final completed project URL" 
+                                    value={completeTicketInputs[ticket.id] || ''} 
+                                    onChange={e => handleCompleteTicketInputChange(ticket.id, e.target.value)} 
+                                  />
+                                  <button 
+                                    className="success" 
+                                    onClick={() => markTicketAsCompleted(ticket)}
+                                  >
+                                    Mark as Completed
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))
                   )}
                 </div>
               )}
@@ -973,41 +760,35 @@
                     <div className="no-tickets">No completed tickets yet</div>
                   ) : (
                     completedTickets
-                      .map(ticket => {
-                        const originalComment = comments.find(c => c.id === ticket.comment_id);
-                        return (
-                          <div key={ticket.id} className="ticket ticket-completed">
-                            <div className="ticket-header">
-                              <div className="user-info">
-                                <img 
-                                  src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
-                                  alt={`${ticket.commenter_username}'s avatar`} 
-                                  className="avatar" 
-                                />
-                                <span><strong>@{ticket.commenter_username}</strong></span>
-                              </div>
-                              <span className="timestamp">
-                                {new Date(ticket.commented_at).toLocaleString()}
-                              </span>
+                      .map(ticket => (
+                        <div key={ticket.id} className="ticket ticket-completed">
+                          <div className="ticket-header">
+                            <div className="user-info">
+                              <img 
+                                src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
+                                alt={`${ticket.commenter_username}'s avatar`} 
+                                className="avatar" 
+                              />
+                              <span><strong>@{ticket.commenter_username}</strong></span>
                             </div>
-                            <div className="ticket-content">
-                              {ticket.comment_text}
-                            </div>
-                            
-                            {originalComment && renderTicketImages(originalComment)}
-                            
-                            <div>
-                              <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
-                              <a href={ticket.final_project_url || ticket.project_url} 
-                                 target="_blank" 
-                                 rel="noopener noreferrer" 
-                                 className="completed-link">
-                                View Completed Project →
-                              </a>
-                            </div>
+                            <span className="timestamp">
+                              {new Date(ticket.commented_at).toLocaleString()}
+                            </span>
                           </div>
-                        );
-                      })
+                          <div className="ticket-content">
+                            {ticket.comment_text}
+                          </div>
+                          <div>
+                            <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
+                            <a href={ticket.final_project_url || ticket.project_url} 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="completed-link">
+                              View Completed Project →
+                            </a>
+                          </div>
+                        </div>
+                      ))
                   )}
                 </div>
               )}
@@ -1021,73 +802,45 @@
                     <div className="no-tickets">No archived tickets</div>
                   ) : (
                     archivedTickets
-                      .map(ticket => {
-                        const originalComment = comments.find(c => c.id === ticket.comment_id);
-                        return (
-                          <div key={ticket.id} className="ticket ticket-archived">
-                            <div className="ticket-header">
-                              <div className="user-info">
-                                <img 
-                                  src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
-                                  alt={`${ticket.commenter_username}'s avatar`} 
-                                  className="avatar" 
-                                />
-                                <span><strong>@{ticket.commenter_username}</strong></span>
-                              </div>
-                              <span className="timestamp">
-                                Original Comment: {new Date(ticket.commented_at).toLocaleString()}
-                              </span>
+                      .map(ticket => (
+                        <div key={ticket.id} className="ticket ticket-archived">
+                          <div className="ticket-header">
+                            <div className="user-info">
+                              <img 
+                                src={`https://images.websim.com/avatar/${ticket.commenter_username}`} 
+                                alt={`${ticket.commenter_username}'s avatar`} 
+                                className="avatar" 
+                              />
+                              <span><strong>@{ticket.commenter_username}</strong></span>
                             </div>
-                            <div className="ticket-content">
-                              {ticket.comment_text}
-                            </div>
-                            
-                            {originalComment && renderTicketImages(originalComment)}
-                            
-                            <div>
-                              <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
-                              <a href={ticket.final_project_url || ticket.project_url} 
-                                 target="_blank" 
-                                 rel="noopener noreferrer" 
-                                 className="completed-link">
-                                View Completed Project →
-                              </a>
-                              <p style={{fontSize: '0.9rem', color: 'var(--secondary)', marginTop: '10px'}}>
-                                  {ticket.status === 'archived' ? 
-                                    'This ticket was manually archived.' :
-                                    'This ticket is archived because the original comment was not found.'
-                                  }
-                              </p>
-                            </div>
+                            <span className="timestamp">
+                              Original Comment: {new Date(ticket.commented_at).toLocaleString()}
+                            </span>
                           </div>
-                        );
-                      })
+                          <div className="ticket-content">
+                            {ticket.comment_text}
+                          </div>
+                          <div>
+                            <span className="timestamp">Completed: {new Date(ticket.final_completed_at || ticket.completed_at).toLocaleString()}</span>
+                            <a href={ticket.final_project_url || ticket.project_url} 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="completed-link">
+                              View Completed Project →
+                            </a>
+                            <p style={{fontSize: '0.9rem', color: 'var(--secondary)', marginTop: '10px'}}>
+                                {ticket.status === 'archived' ? 
+                                  'This ticket was manually archived.' :
+                                  'This ticket is archived because the original comment was not found.'
+                                }
+                            </p>
+                          </div>
+                        </div>
+                      ))
                   )}
                 </div>
               )}
             </>
-          )}
-
-          {showModal && (
-            <div className="modal-overlay" onClick={closeModal}>
-              <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                <button className="modal-close" onClick={closeModal}>×</button>
-                <img 
-                  src={modalImages[currentImageIndex]?.url} 
-                  alt={modalImages[currentImageIndex]?.alt} 
-                  className="modal-image"
-                />
-                {modalImages.length > 1 && (
-                  <>
-                    <button className="modal-nav prev" onClick={prevImage}>‹</button>
-                    <button className="modal-nav next" onClick={nextImage}>›</button>
-                    <div className="modal-counter">
-                      {currentImageIndex + 1} / {modalImages.length}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
           )}
           
           <div className="footer-message">
